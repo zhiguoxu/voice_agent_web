@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import {
   fetchMemoryBTree, fetchMemoryAItems, fetchRoster,
-  eraseDeviceMemory, erasePersonMemory, eraseMemoryItem, eraseUserData,
+  eraseDeviceMemory, erasePersonMemory, eraseMemoryItem, eraseRecentMemory, eraseUserData,
   type MemoryBTreeData, type MemoryAPage, type MemoryItem, type MemoryKeyMeta,
   type RosterMember,
 } from "./api";
@@ -73,7 +73,7 @@ function subjectNames(item: MemoryItem): string {
  * 删除请求进行中全体清除按钮禁用，防连点误删。
  */
 interface EraseControl {
-  armedKey: string | null;   // 待确认的按钮 key（"item-<id>" | "person-<pid>" | "device"）
+  armedKey: string | null;   // 待确认的按钮 key（"item-<id>" | "person-<pid>" | "recent" | "device" | "user-data"）
   busyKey: string | null;    // 请求进行中的按钮 key
   arm: (key: string) => void;
   runItemErase: (memoryId: number) => void;
@@ -179,9 +179,9 @@ function KeyNodeView({ node, keyMeta, ctl }: {
  * A 类（key 为空，纯语义、随对话量线性增长）分页表展示，最新在前。
  * 「按成员筛选」下拉同时作用于 B/A 两段：只看该成员作为主体的条目（含与他人
  * 共享的条目；「全家」= 家庭整体条目），筛选在服务端做，A 类 total 同步收窄。
- * 记忆清除（三个粒度，均为物理删除不可恢复）：
- * 单条（行尾 🗑，变更历史链上的条目被引用时后端拒绝并提示）、
- * 按成员（含与他人共享的条目整条删）、整设备（条目 + 抽取日志全清）。
+ * 记忆清除：单条（行尾 🗑，变更历史链上的条目被引用时后端拒绝并提示）、
+ * 按成员（含与他人共享的条目整条删）、近期（只重置该设备近期摘要，
+ * 长期记忆和历史对话保留）、整设备（条目 + 抽取日志全清）。
  */
 export function MemoryDialog({ deviceSn, onClose }: { deviceSn: string; onClose: () => void }) {
   const [bData, setBData] = useState<MemoryBTreeData | null>(null);
@@ -343,7 +343,7 @@ export function MemoryDialog({ deviceSn, onClose }: { deviceSn: string; onClose:
           {enabled && (
             <div className="memory-erase-bar">
               <span className="memory-erase-title"
-                    data-tip="三个粒度的记忆清除，均为物理删除、不可恢复（与「已失效」不同——失效行仍保留可回溯）">
+                    data-tip="按成员和整设备是物理删除、不可恢复（与「已失效」不同——失效行仍保留可回溯）。清除近期只重置近期摘要，长期记忆和历史对话保留">
                 🧹 记忆清除
               </span>
               <select
@@ -367,6 +367,13 @@ export function MemoryDialog({ deviceSn, onClose }: { deviceSn: string; onClose:
                                       () => erasePersonMemory(deviceSn, erasePid))}
               />
               <span className="memory-erase-spacer" />
+              <EraseBtn
+                ctl={ctl} k="recent" className="memory-erase-btn"
+                label="清除近期记忆"
+                confirmLabel="确认清除？近期摘要将重置，长期记忆保留"
+                tip="重置该设备的近期摘要与待发布内容，从现在起重新积累。长期记忆（下方 A/B 类条目）和历史对话保留。"
+                onRun={() => runErase("recent", () => eraseRecentMemory(deviceSn))}
+              />
               <EraseBtn
                 ctl={ctl} k="device" className="memory-erase-btn device"
                 label="清空整个设备记忆"

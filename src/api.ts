@@ -1288,6 +1288,23 @@ export async function eraseUserData(
   return res.json();
 }
 
+/** 清除设备近期记忆：重置近期摘要与待发布内容，从现在起重新积累。
+ *  长期记忆和历史对话保留。 */
+export async function eraseRecentMemory(
+  deviceSn: string,
+): Promise<{ ok: boolean; message: string }> {
+  const res = await fetch("/api/agent/memory/erase/recent", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ device_sn: deviceSn }),
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.detail || "清除近期记忆失败");
+  }
+  return res.json();
+}
+
 /** 按人记忆清除结果（shared_items：其中与他人共享、被一并删除的条数） */
 export interface PersonMemoryEraseResult {
   ok: boolean;

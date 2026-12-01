@@ -176,7 +176,7 @@
   padding: 4px 10px;
 }
 
-/* ── 记忆清除工具条（三个粒度：单条 / 按成员 / 整设备） ── */
+/* ── 记忆清除工具条（单条在列表行尾；本条：按成员 / 近期 / 整设备 / 全部用户数据） ── */
 .memory-erase-bar {
   display: flex;
   align-items: center;
