@@ -139,7 +139,7 @@ const LONG_TEXT_THRESHOLD = 120;
 
 /* 枚举字段：值只能是固定几个实现名之一，编辑时渲染下拉选择而不是文本框
    （填错服务商名会导致下一轮识别/合成/对话报错，选择框从源头杜绝手滑）。
-   llm.name 的候选须与 LLMConfig 的方案字段(doubao/gemini/qwen)保持一致，
+   llm.name 的候选须与 LLMConfig 的方案字段(doubao/gemini/qwen/deepseek)保持一致，
    后端 validator 也会拦，但下拉让操作者根本不用记方案名。
    asr.name 与 create_asr_interface 的实现名一致（含 qwen）；
    asr.qwen.api_format 与 QwenASRConfig.api_format 的 Literal 一致
@@ -148,7 +148,7 @@ const LONG_TEXT_THRESHOLD = 120;
 /* LLM 协议适配方案(provider)字段的候选值：与后端协议分支保持一致
    (voice_agent_common/utils/llm.py 的 shared_llm 与 voice_server/services/moderation/guard.py)。
    空串 = 方舟/标准 OpenAI 协议（下拉里展示为可读标签，见 EMPTY_OPTION_LABEL） */
-const LLM_PROVIDERS = ["", "doubao", "gemini", "qwen"];
+const LLM_PROVIDERS = ["", "doubao", "gemini", "qwen", "deepseek"];
 
 /* 下拉里空串选项的展示文案（值仍是 ""，只是显示得可读） */
 const EMPTY_OPTION_LABEL = "（空 = 方舟/标准 OpenAI 协议）";
@@ -158,7 +158,7 @@ const ENUM_OPTIONS: Record<string, string[]> = {
   "asr.volcengine.mode": ["bigmodel", "bigmodel_async", "bigmodel_nostream"],
   "asr.qwen.api_format": ["custom", "vllm", "dashscope"],
   "tts.name": ["minimax", "azure"],
-  "llm.name": ["doubao", "gemini", "qwen"],
+  "llm.name": ["doubao", "gemini", "qwen", "deepseek"],
   // 各处 LLM endpoint 的协议适配方案：agent 三处 + voice 风控一处
   "emote_llm.provider": LLM_PROVIDERS,
   "llm_intent.llm.provider": LLM_PROVIDERS,
