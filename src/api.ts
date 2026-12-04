@@ -718,6 +718,8 @@ export interface RosterMember {
   birth_year: number | null;
   birth_month: number | null;
   birth_day: number | null;
+  /** enroll=成员添加(不采集人脸), register=人脸注册。旧数据缺省按 register */
+  source?: "enroll" | "register";
   /** 声纹模板条数，0=未录入声纹 */
   voice_templates: number;
   created_at: string | null;
