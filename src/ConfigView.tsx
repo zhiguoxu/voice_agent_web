@@ -141,7 +141,8 @@ const LONG_TEXT_THRESHOLD = 120;
    （填错服务商名会导致下一轮识别/合成/对话报错，选择框从源头杜绝手滑）。
    llm.name 的候选须与 LLMConfig 的方案字段(doubao/gemini/qwen/deepseek)保持一致，
    后端 validator 也会拦，但下拉让操作者根本不用记方案名。
-   asr.name 与 create_asr_interface 的实现名一致（含 qwen）；
+   asr.name 与 create_asr_interface 的实现名一致
+   （xiaodu / azure / volcengine / qwen / qwen_bailian）；
    asr.qwen.api_format 与 QwenASRConfig.api_format 的 Literal 一致
    （custom / vllm / dashscope，填错会被配置校验拒绝）。 */
 
@@ -154,7 +155,7 @@ const LLM_PROVIDERS = ["", "doubao", "gemini", "qwen", "deepseek"];
 const EMPTY_OPTION_LABEL = "（空 = 方舟/标准 OpenAI 协议）";
 
 const ENUM_OPTIONS: Record<string, string[]> = {
-  "asr.name": ["xiaodu", "azure", "volcengine", "qwen"],
+  "asr.name": ["xiaodu", "azure", "volcengine", "qwen", "qwen_bailian"],
   "asr.volcengine.mode": ["bigmodel", "bigmodel_async", "bigmodel_nostream"],
   "asr.qwen.api_format": ["custom", "vllm", "dashscope"],
   "tts.name": ["minimax", "azure"],
