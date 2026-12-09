@@ -3,6 +3,7 @@ import "./IdentityDebugDialog.css";
 
 /* ── 身份融合调试弹窗 ──
  * 点击轮次卡片右上角的说话人标签打开，展示该轮落库的 identity_debug：
+ * 视觉数据来源（person_id / 端侧人脸）及其原始数据与采集时间、
  * 视觉/声纹各自的最像者与分数、画面多人时每个人的视觉分、声纹对全家每人的相似分、
  * 镜头者声纹分、融合结论。
  * 数据在 agent_server 融合时采集（resolve.build_identity_debug），
@@ -32,6 +33,21 @@ function visionJudgeText(recognition: string, status: string | null): string {
   return status ? `${base}，原始档位 ${status}` : base;
 }
 
+/** 视觉数据来源的中文说明 */
+const VISION_SOURCE_TEXT: Record<string, string> = {
+  person_id: "person_id 服务（视频流实时识别）",
+  device_face: "端侧人脸识别（设备随图上传）",
+  preassigned: "调用方指定说话人",
+};
+
+/** 带偏移的 ISO 时刻 → 本地 MM-DD HH:mm:ss.mmm */
+function formatTime(iso: string) {
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return iso;
+  const pad = (n: number, w = 2) => String(n).padStart(w, "0");
+  return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}.${pad(d.getMilliseconds(), 3)}`;
+}
+
 /** 画面里单个人的视觉档位（列表里的短标签） */
 const TARGET_RECOGNITION_TEXT: Record<string, string> = {
   known: "已识别",
@@ -54,6 +70,9 @@ export default function IdentityDebugDialog({ debug, conflict, suspected, names,
   onClose: () => void;
 }) {
   const { vision, voice, fusion } = debug;
+  /* 该字段落库前的老行：调用方指定的轮次只在 status 上有标记 */
+  const visionSource = vision.data_source
+    ?? (vision.status === "preassigned" ? "preassigned" : "person_id");
   const multi = (vision.target_num ?? 0) > 1;
   /* 画面里每个人的视觉结果；该字段落库前的老轮次没有此键 */
   const targets = vision.targets ?? [];
@@ -89,6 +108,13 @@ export default function IdentityDebugDialog({ debug, conflict, suspected, names,
 
           <section>
             <h4>👁 视觉（摄像头识别，融合前）</h4>
+            <div className="kv">
+              <label>数据来源</label>
+              <span>{VISION_SOURCE_TEXT[visionSource] ?? visionSource}</span>
+            </div>
+            {vision.captured_at && (
+              <div className="kv"><label>采集时间</label><span>{formatTime(vision.captured_at)}</span></div>
+            )}
             <div className="kv"><label>最像的人</label><span>{personText(vision.person_id, names)}</span></div>
             <div className="kv"><label>融合匹配分</label><span>{scoreText(vision.fused_score)}</span></div>
             <div className="kv"><label>判定</label><span>{visionJudgeText(vision.recognition, vision.status)}</span></div>
@@ -111,6 +137,12 @@ export default function IdentityDebugDialog({ debug, conflict, suspected, names,
                   ))}
                 </ul>
               </div>
+            )}
+            {vision.raw && (
+              <details className="raw-data">
+                <summary>原始数据</summary>
+                <pre>{JSON.stringify(vision.raw, null, 2)}</pre>
+              </details>
             )}
           </section>
 

@@ -173,3 +173,28 @@
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+
+/* 视觉来源的原始数据（person_id 响应 / 端侧 payload），默认折叠 */
+.identity-debug-body .raw-data {
+  margin-top: 6px;
+  font-size: 13px;
+}
+
+.identity-debug-body .raw-data summary {
+  cursor: pointer;
+  color: var(--text-muted);
+}
+
+.identity-debug-body .raw-data pre {
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  max-height: 240px;
+  overflow: auto;
+  font-family: 'SF Mono', 'Fira Code', monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-primary);
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}

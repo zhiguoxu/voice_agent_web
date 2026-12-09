@@ -216,6 +216,13 @@ export interface IdentityDebug {
     track_id?: number | null;
     /** 画面里每个追踪目标各自的视觉识别结果与分数；老行没有此键 */
     targets?: VisionTarget[];
+    /** 视觉数据来源：person_id=视频流实时识别 / device_face=端侧人脸识别（设备随
+     *  /upload/file 上报）/ preassigned=调用方指定说话人；老行没有此键，按 person_id 处理 */
+    data_source?: "person_id" | "device_face" | "preassigned";
+    /** 来源的原始数据（person_id 响应 JSON / 端侧 payload）；老行没有此键 */
+    raw?: Record<string, unknown> | null;
+    /** 端侧数据的采集时刻（upload_file 收到上传时，带偏移 ISO）；person_id 来源为 null */
+    captured_at?: string | null;
   };
   /** 声纹比对原始结果。person_id/score/confidence 是过阈值的结论；
    *  top_person_id/top_score 是不设阈值的原始最像者 */
