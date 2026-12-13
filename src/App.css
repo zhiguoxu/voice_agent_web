@@ -667,6 +667,15 @@ body {
     margin-left: auto;
 }
 
+.turn-time-jump {
+    cursor: pointer;
+}
+
+.turn-time-jump:hover {
+    color: var(--accent);
+    text-decoration: underline;
+}
+
 /* 唤醒记录：单行浅色小卡片，与对话轮明显区分 */
 .turn-card.wake-turn {
     display: flex;

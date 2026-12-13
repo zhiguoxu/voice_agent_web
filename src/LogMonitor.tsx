@@ -39,10 +39,13 @@ function isStartupLog(l: LogEntry): boolean {
   return l.msg.includes("🚀") && l.msg.includes("进程启动");
 }
 
-/** 对话分析页跳转过来时预填的精确过滤条件 */
+/** 对话分析页跳转过来时预填的过滤条件。
+ *  start/end 是日志页开始/结束框用的 datetime-local 本地时间（秒精度）。 */
 export interface LogJumpFilter {
   deviceSn?: string;
   traceId?: string;
+  start?: string;
+  end?: string;
 }
 
 export function LogMonitor({
@@ -77,8 +80,10 @@ export function LogMonitor({
   const [deviceSn, setDeviceSn] = useState(initialFilter?.deviceSn ?? "");
   const [traceId, setTraceId] = useState(initialFilter?.traceId ?? "");
   const [instance, setInstance] = useState("");
-  const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState("");
+  const [startDate, setStartDate] = useState(initialFilter?.start ?? "");
+  const [endDate, setEndDate] = useState(initialFilter?.end ?? "");
+  /* 从对话时间跳过来时，首屏停在这段日志的开头（轮次开始），而不是滚到窗口末尾 */
+  const jumpToTopRef = useRef(Boolean(initialFilter?.start));
   // 手输时防抖，避免每个字符都打一次 DB 查询 + SSE 重连
   const dSn = useDebounce(deviceSn.trim(), 400);
   const dTrace = useDebounce(traceId.trim(), 400);
@@ -172,7 +177,15 @@ export function LogMonitor({
             first = false;
             setFailedQueryKey(null);
             setCompletedQueryKey(queryKey);
-            scrollToBottom();
+            if (jumpToTopRef.current) {
+              jumpToTopRef.current = false;
+              userScrolledUpRef.current = true;
+              requestAnimationFrame(() => {
+                if (listRef.current) listRef.current.scrollTop = 0;
+              });
+            } else {
+              scrollToBottom();
+            }
           }
         }
       } catch {
@@ -563,6 +576,7 @@ export function LogMonitor({
           开始
           <input
             type="datetime-local"
+            step="1"
             value={startDate}
             onChange={(e) => setStartDate(e.target.value)}
           />
@@ -571,6 +585,7 @@ export function LogMonitor({
           结束
           <input
             type="datetime-local"
+            step="1"
             value={endDate}
             data-tip="结束时间早于当前时自动关闭实时推流"
             onChange={(e) => setEndDate(e.target.value)}

@@ -86,6 +86,92 @@ function turnBeforeErase(turnCreatedAt: string | null, erasedAt: string | null):
   return !isNaN(a) && !isNaN(b) && a < b;
 }
 
+/** 轮次打点（epoch 秒）。日志时间窗的结束取其中最晚的一个。 */
+const TURN_STAMP_KEYS = [
+  "t_vad_start", "t_vad_end", "t_asr_done", "t_query_ready",
+  "t_voice_embed_start", "t_voice_embed_done",
+  "t_image_fetch_start", "t_image_fetch_done",
+  "t_agent_dispatch_start", "t_agent_start",
+  "t_history_done", "t_identity_done",
+  "t_vision_gate_start", "t_vision_gate_done",
+  "t_names_done", "t_memory_done", "t_stateless_start",
+  "t_intent_start", "t_intent_done",
+  "t_subagent_start", "t_subagent_done",
+  "t_emote_action_start", "t_emote_action_done",
+  "t_llm_tool_start", "t_llm_tool_done",
+  "t_tool_execute_start", "t_tool_execute_done",
+  "t_llm_start", "t_llm_first_token", "t_first_token",
+  "t_agent_done", "t_tts_first_audio", "t_tts_first_send",
+] as const satisfies readonly (keyof Turn)[];
+
+/** 这一轮在设备日志里的时间窗（epoch 毫秒）。
+ *  created_at 是轮次开始。开始再提前 3s，把紧挨着的前置日志带上。
+ *  结束至少覆盖开始后 45s；打点更晚则延伸到最晚打点后再留 20s。
+ *  有 TTS 首包时按回复长度（约 4 字/秒）把播报尾巴算进去。
+ *  整段不超过开始后 3 分钟。下一轮在本轮打点结束之后才开始时，结束收到下一轮起点，
+ *  避免把后一轮整段卷进来；打断重叠（下一轮起点早于本轮最后打点）则不截。 */
+function turnLogWindow(turn: Turn, nextCreatedAt?: string | null): { startMs: number; endMs: number } | null {
+  if (!turn.created_at) return null;
+  const startMs = new Date(turn.created_at).getTime();
+  if (!Number.isFinite(startMs)) return null;
+
+  let lastMs = startMs;
+  for (const key of TURN_STAMP_KEYS) {
+    const v = turn[key];
+    if (typeof v === "number" && v > 1e9 && v < 1e11) {
+      lastMs = Math.max(lastMs, v * 1000);
+    }
+  }
+
+  let endMs = Math.max(startMs + 45_000, lastMs + 20_000);
+  if (typeof turn.t_tts_first_send === "number" && turn.reply_text) {
+    const speechMs = Math.min(turn.reply_text.length * 250, 180_000);
+    endMs = Math.max(endMs, turn.t_tts_first_send * 1000 + speechMs);
+  }
+  endMs = Math.min(endMs, startMs + 180_000);
+  if (nextCreatedAt) {
+    const nextMs = new Date(nextCreatedAt).getTime();
+    if (Number.isFinite(nextMs) && nextMs > lastMs && nextMs < endMs) {
+      endMs = nextMs;
+    }
+  }
+  return { startMs: startMs - 3_000, endMs };
+}
+
+/** epoch 毫秒 → datetime-local 本地时间（秒精度，日志页开始/结束框的值） */
+function toDatetimeLocal(ms: number): string {
+  const d = new Date(ms);
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+
+/** 轮次卡片上的时间：点击进入该设备日志页，并按这一轮的时间范围过滤 */
+function TurnTimeLink({ turn, deviceSn, nextCreatedAt, onOpen }: {
+  turn: Turn;
+  deviceSn: string;
+  nextCreatedAt?: string | null;
+  onOpen: (filter: LogJumpFilter) => void;
+}) {
+  const range = turnLogWindow(turn, nextCreatedAt);
+  if (!range) return <span className="turn-time">{formatTime(turn.created_at)}</span>;
+  return (
+    <span
+      className="turn-time turn-time-jump"
+      data-tip="跳转到该设备的后端日志，按这一轮的时间范围过滤"
+      onClick={(e) => {
+        e.stopPropagation();
+        onOpen({
+          deviceSn,
+          start: toDatetimeLocal(Math.floor(range.startMs / 1000) * 1000),
+          end: toDatetimeLocal(Math.floor(range.endMs / 1000) * 1000 + 1000),
+        });
+      }}
+    >
+      {formatTime(turn.created_at)}
+    </span>
+  );
+}
+
 /* conversation_turns.kind：卡片徽标与详情面板共用文案 */
 const TURN_KIND_TIPS: Record<string, string> = {
   chat: "对话轮：进 LLM 上下文，也参与记忆抽取",
@@ -1650,7 +1736,7 @@ export default function App() {
                     </button>
                   </div>
                 )}
-                {turns.map((t) => t.kind === "wake" ? (
+                {turns.map((t, i) => t.kind === "wake" ? (
                   <div
                     key={t.id}
                     data-turn-id={t.id}
@@ -1670,7 +1756,7 @@ export default function App() {
                             ? <span className="wake-fail">（应答播报失败）</span>
                             : null}</>}
                     </span>
-                    <span className="turn-time">{formatTime(t.created_at)}</span>
+                    <TurnTimeLink turn={t} deviceSn={selectedSession.device_sn} nextCreatedAt={turns[i + 1]?.created_at} onOpen={openLogsWith} />
                     <button
                       className="turn-delete-btn"
                       data-tip="删除这条唤醒记录"
@@ -1718,7 +1804,7 @@ export default function App() {
                     >
                       trace: {t.trace_id || "-"}
                     </span>
-                    <span className="turn-time">{formatTime(t.created_at)}</span>
+                    <TurnTimeLink turn={t} deviceSn={selectedSession.device_sn} nextCreatedAt={turns[i + 1]?.created_at} onOpen={openLogsWith} />
                     <button
                       className="turn-delete-btn"
                       data-tip="删除这条拾音记录"
@@ -1867,7 +1953,7 @@ export default function App() {
                           </span>
                         )
                       )}
-                      <span className="turn-time">{formatTime(t.created_at)}</span>
+                      <TurnTimeLink turn={t} deviceSn={selectedSession.device_sn} nextCreatedAt={turns[i + 1]?.created_at} onOpen={openLogsWith} />
                       <button
                         className="turn-delete-btn"
                         data-tip="删除这条对话记录"
