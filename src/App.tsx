@@ -1804,7 +1804,7 @@ export default function App() {
                       )}
                       {t.interrupted && (
                         <span className="badge interrupted"
-                              data-tip="用户已听到半截回复就被新输入打断（半截回复照常落库展示，但不进后续 LLM 历史）">
+                              data-tip="被后续语音或唤醒打断，不进后续对话。设备上已播出的半截回复仍留在这里">
                           ⏹️ 被打断
                         </span>
                       )}
