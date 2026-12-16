@@ -1,12 +1,10 @@
 import type { IdentityDebug } from "./api";
 import "./IdentityDebugDialog.css";
 
-/* ── 身份融合调试弹窗 ──
- * 点击轮次卡片右上角的说话人标签打开，展示该轮落库的 identity_debug：
- * 视觉数据来源（person_id / 端侧人脸）及其原始数据与采集时间、
- * 视觉/声纹各自的最像者与分数、画面多人时每个人的视觉分、声纹对全家每人的相似分、
- * 镜头者声纹分、融合结论。
- * 数据在 agent_server 融合时采集（resolve.build_identity_debug），
+/* ── 身份识别调试弹窗 ──
+ * 点击轮次卡片右上角的说话人标签打开，展示该轮落库的 identity_debug。
+ * 带 fusion 的对话轮展示视觉、声纹、融合结论；只有 vision 的主动招呼只展示视觉
+ * （数据来源、摄像头是否在线、镜头前有没有人、最像的人与分数、画面里每个人）。
  * 这里只做展示，不再推导。
  */
 
@@ -70,6 +68,7 @@ export default function IdentityDebugDialog({ debug, conflict, suspected, names,
   onClose: () => void;
 }) {
   const { vision, voice, fusion } = debug;
+  const visionOnly = !fusion;
   /* 该字段落库前的老行：调用方指定的轮次只在 status 上有标记 */
   const visionSource = vision.data_source
     ?? (vision.status === "preassigned" ? "preassigned" : "person_id");
@@ -83,21 +82,21 @@ export default function IdentityDebugDialog({ debug, conflict, suspected, names,
       : vision.person_id ? [vision.person_id] : [],
   );
   /* 画面多人时声纹 top-1 就在画面里认出的人中、本轮归了此人 */
-  const multiPicked = multi && fusion.source === "voice" && !fusion.conflict_kind
+  const multiPicked = !!fusion && multi && fusion.source === "voice" && !fusion.conflict_kind
     && !!fusion.person_id && seenPids.has(fusion.person_id);
   /* 单人画面里声纹 top-1 与视觉识别的人不同时，"镜头者自己的声纹分"才有意义（后端
    * 也只在这种仲裁场景计算它，其余为 null——null 显示为"未计算"，与 0 分区分） */
-  const visionVoiceDiffer = !multi
+  const visionVoiceDiffer = !!voice && !multi
     && vision.person_id && voice.top_person_id && vision.person_id !== voice.top_person_id;
   /* 全家每个有声纹模板的成员的相似分，按分降序（后端已排序，这里再排一次不依赖
    * JSON 键序）；该字段落库前的老轮次没有此键，列表不显示 */
-  const scoreRows = Object.entries(voice.scores ?? {}).sort((a, b) => b[1] - a[1]);
+  const scoreRows = Object.entries(voice?.scores ?? {}).sort((a, b) => b[1] - a[1]);
 
   return (
     <div className="identity-debug-overlay" onClick={onClose}>
       <div className="identity-debug-dialog" onClick={(e) => e.stopPropagation()}>
         <div className="identity-debug-header">
-          <h3>🪪 本轮身份融合过程</h3>
+          <h3>{visionOnly ? "👁 本轮视觉识别" : "🪪 本轮身份融合过程"}</h3>
           <div className="identity-debug-flags">
             {conflict && <span className="flag conflict">冲突</span>}
             {suspected && <span className="flag suspected">疑似</span>}
@@ -107,13 +106,19 @@ export default function IdentityDebugDialog({ debug, conflict, suspected, names,
         <div className="identity-debug-body">
 
           <section>
-            <h4>👁 视觉（摄像头识别，融合前）</h4>
+            <h4>{visionOnly ? "👁 视觉识别" : "👁 视觉（摄像头识别，融合前）"}</h4>
             <div className="kv">
               <label>数据来源</label>
               <span>{VISION_SOURCE_TEXT[visionSource] ?? visionSource}</span>
             </div>
             {vision.captured_at && (
               <div className="kv"><label>采集时间</label><span>{formatTime(vision.captured_at)}</span></div>
+            )}
+            {visionOnly && typeof vision.camera_online === "boolean" && (
+              <div className="kv"><label>摄像头</label><span>{vision.camera_online ? "在线" : "离线"}</span></div>
+            )}
+            {visionOnly && typeof vision.has_target === "boolean" && (
+              <div className="kv"><label>镜头前有人</label><span>{vision.has_target ? "有" : "没有"}</span></div>
             )}
             <div className="kv"><label>最像的人</label><span>{personText(vision.person_id, names)}</span></div>
             <div className="kv"><label>融合匹配分</label><span>{scoreText(vision.fused_score)}</span></div>
@@ -146,6 +151,7 @@ export default function IdentityDebugDialog({ debug, conflict, suspected, names,
             )}
           </section>
 
+          {voice && (
           <section>
             <h4>🎙 声纹（本轮说话人声音比对）</h4>
             <div className="kv"><label>最像的人</label><span>{personText(voice.top_person_id, names)}</span></div>
@@ -187,7 +193,9 @@ export default function IdentityDebugDialog({ debug, conflict, suspected, names,
               </div>
             )}
           </section>
+          )}
 
+          {fusion && (
           <section>
             <h4>⚖️ 融合结论（本轮最终采用）</h4>
             <div className="kv"><label>采用身份</label><span>{personText(fusion.person_id, names)}</span></div>
@@ -209,6 +217,7 @@ export default function IdentityDebugDialog({ debug, conflict, suspected, names,
               <div className="kv"><label>仲裁前视觉看到</label><span>{personText(vision.person_id, names)}</span></div>
             )}
           </section>
+          )}
 
         </div>
       </div>

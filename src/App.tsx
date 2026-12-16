@@ -253,11 +253,22 @@ function rosterMemberTitle(m: RosterMember): string {
   return m.name || m.aliases[0] || m.person_id;
 }
 
+/** 没归到具体人、但画面里不止一个时，标签显示「多人」。
+ *  对话轮看融合结论；主动招呼只有视觉，按画面人数判断。 */
+function unattributedMulti(
+  speakerId: string | null | undefined,
+  debug: IdentityDebug | null | undefined,
+): boolean {
+  if (speakerId || !debug) return false;
+  if (debug.fusion) return debug.fusion.recognition === "multi";
+  return (debug.vision.target_num ?? 0) > 1;
+}
+
 /** query 行右侧的说话人标识：名称 (speaker_id)；没名字只显示裸 id。
  *  与 query 同行右对齐、不收缩——query 过长时自行换行，徽章位置和空间不受挤压。
  *  名称优先用轮次里的当时快照（speaker_name，便于追溯），老数据没快照时退化为按花名册现查。
- *  冲突/疑似轮加对应记号（该轮归属存疑）；轮次带 identity_debug 时标签可点击，
- *  弹窗展示该轮身份融合过程（视觉/声纹分数与判定、融合结论）。 */
+ *  冲突/疑似轮加对应记号（该轮归属存疑）；轮次带 identity_debug 时标签可点击。
+ *  有融合结论时弹窗展示视觉/声纹/融合；只有视觉快照时弹窗只展示视觉。 */
 function SpeakerBadge({ speakerId, speakerName, kind, suspected, debug, names, onShowDebug }: {
   speakerId: string | null | undefined;
   speakerName: string | null | undefined;
@@ -267,10 +278,10 @@ function SpeakerBadge({ speakerId, speakerName, kind, suspected, debug, names, o
   names: Record<string, string>;
   onShowDebug: (payload: { debug: IdentityDebug; conflict: boolean; suspected: boolean }) => void;
 }) {
-  /* 没识别出人但有融合过程记录时也要能点开看"为什么没认出"，所以不能只看 speakerId */
+  /* 没归到人但有识别记录时也要能点开：融合轮看为什么没认出，主动招呼看视觉结果 */
   if (!speakerId && !debug) return null;
   const name = speakerId ? (speakerName || names[speakerId]) : null;
-  const multi = !speakerId && debug?.fusion?.recognition === "multi";
+  const multi = unattributedMulti(speakerId, debug);
   const text = speakerId ? (name ? `${name} (${speakerId})` : speakerId) : (multi ? "多人" : "未识别");
   /* 仲裁走向统一从 speaker_conflict_kind 取（历史形态——speaker_conflict 布尔
      旗标、字段名 kind、枚举值 mark——存量均已由 session_store 启动补丁订正,
@@ -298,9 +309,10 @@ function SpeakerBadge({ speakerId, speakerName, kind, suspected, debug, names, o
       markTip = "归属存疑";
     }
   }
-  const tip = [multi ? "画面里不止一个人，不能确定说话的是谁" : markTip, debug
-    ? `speaker_id: ${speakerId ?? "无"}；点击查看本轮身份融合过程`
-    : `speaker_id: ${speakerId}`].filter(Boolean).join("。");
+  const clickHint = !debug ? `speaker_id: ${speakerId}`
+    : `speaker_id: ${speakerId ?? "无"}；点击查看${debug.fusion ? "本轮身份融合过程" : "本轮视觉识别"}`;
+  const tip = [multi ? "画面里不止一个人，不能确定说话的是谁" : markTip, clickHint]
+    .filter(Boolean).join("。");
   return (
     <span
       className={[
@@ -2167,7 +2179,7 @@ export default function App() {
                             </span>
                           )}
                         </>
-                      ) : selectedTurn.identity_debug?.fusion?.recognition === "multi" ? (
+                      ) : unattributedMulti(selectedTurn.speaker_id, selectedTurn.identity_debug) ? (
                         <span className="speaker-multi">多人</span>
                       ) : (
                         <span className="speaker-unknown">未识别</span>

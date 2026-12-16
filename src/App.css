@@ -795,7 +795,7 @@ body {
     border-color: rgba(248, 113, 113, 0.35);
 }
 
-/* 轮次带 identity_debug 时可点击查看本轮身份融合过程 */
+/* 轮次带 identity_debug 时可点击：有融合结论看全过程，只有视觉快照看视觉 */
 .speaker-badge.clickable {
     cursor: pointer;
 }

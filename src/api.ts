@@ -200,16 +200,18 @@ export interface VisionTarget {
   fused_score: number | null;     // 多模态融合匹配分
 }
 
-/** 单轮身份融合过程记录（后端 identity.IdentityDebug 的 JSON——运行时类型整体
- *  dump，这里只声明 web 实际读取的字段，后端可多不可少；
- *  点说话人标签的调试弹窗展示。person_id 未启用等无融合过程的轮次为 null。 */
+/** 说话人标签的点击内容。对话轮是身份融合全过程（vision + voice + fusion）；
+ *  主动招呼只有视觉，只落 vision，voice / fusion 缺省。
+ *  这里只声明 web 实际读取的字段，后端可多不可少。没有识别记录的轮次为 null。 */
 export interface IdentityDebug {
-  /** 视觉识别层原始结果（融合前）；person_id/recognition/fused_score/status 说的是注意力目标 */
+  /** 视觉识别层结果；person_id/recognition/fused_score/status 说的是注意力目标 */
   vision: {
     person_id: string | null;
     recognition: string;            // known / suspected / unknown（视觉层，不含融合档 multi）
     fused_score: number | null;     // person_id 服务的多模态融合匹配分
     status: string | null;          // 服务端原始置信档位 definite/confident/...
+    camera_online?: boolean;
+    has_target?: boolean;
     /** 画面里追踪到的人数；老行可能没有此键 */
     target_num?: number;
     /** 注意力目标的轨迹 id（对应 targets 里的一条）；老行没有此键 */
@@ -224,9 +226,9 @@ export interface IdentityDebug {
     /** 端侧数据的采集时刻（upload_file 收到上传时，带偏移 ISO）；person_id 来源为 null */
     captured_at?: string | null;
   };
-  /** 声纹比对原始结果。person_id/score/confidence 是过阈值的结论；
+  /** 声纹比对原始结果。缺省时弹窗不展示声纹段。person_id/score/confidence 是过阈值的结论；
    *  top_person_id/top_score 是不设阈值的原始最像者 */
-  voice: {
+  voice?: {
     person_id: string | null;
     score: number | null;
     confidence: string | null;      // high / low
@@ -238,9 +240,9 @@ export interface IdentityDebug {
     scores?: Record<string, number>;
   };
   /** 镜头里的人自己的声纹分（仅"视觉认出A+声纹top-1指向他人"的仲裁场景才有） */
-  vision_person_voice_score: number | null;
-  /** 融合结论（本轮最终采用的身份及仲裁走向） */
-  fusion: {
+  vision_person_voice_score?: number | null;
+  /** 融合结论（本轮最终采用的身份及仲裁走向）。缺省时弹窗只展示视觉段 */
+  fusion?: {
     person_id: string | null;
     recognition: string;            // known / suspected / unknown / multi
     source: string | null;          // vision / voice
@@ -282,7 +284,7 @@ export interface Turn {
   labeled_speaker_id?: string | null;
   /** 标记当时的名字快照；花名册现查不到时用来展示 */
   labeled_speaker_name?: string | null;
-  /** 身份融合过程记录：点说话人标签展示；无融合过程的轮次为 null */
+  /** 点说话人标签展示的识别记录。对话轮是融合全过程，主动招呼只有视觉；没有记录为 null */
   identity_debug: IdentityDebug | null;
   /** 视觉门控决策快照：带图/省图、P(vision)、阈值；未评估的轮次为 null */
   vision_gate: VisionGate | null;
