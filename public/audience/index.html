@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -171,7 +171,7 @@ header .spacer { flex: 1; }
   mask: radial-gradient(circle, transparent 58%, #000 60%);
 }
 @keyframes spin { to { transform: rotate(360deg); } }
-.standby p { color: var(--muted); letter-spacing: 0.12em; font-size: 14px; }
+.standby p { color: var(--muted); letter-spacing: 0.04em; font-size: 14px; }
 
 .emotion {
   align-self: center;
@@ -189,17 +189,10 @@ header .spacer { flex: 1; }
 .emoji.pop { animation: pop 0.35s ease; }
 @keyframes pop { from { transform: scale(0.9); opacity: 0.35; } to { transform: none; opacity: 1; } }
 .emoji svg { width: 62%; height: 62%; }
-.emotion .zh {
+.emotion .label {
   font-size: clamp(28px, 2.6vw, 44px);
   font-weight: 650;
-  letter-spacing: 0.08em;
-}
-.emotion .en {
-  margin-top: -10px;
-  color: var(--cyan);
-  letter-spacing: 0.22em;
-  font-size: 14px;
-  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
 .dialog {
@@ -361,7 +354,7 @@ body:has(#picker:not([hidden])) .stage { visibility: hidden; }
         <span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
       </div>
       <div class="spacer"></div>
-      <button class="chip" id="deviceChip" type="button" title="切换设备">
+      <button class="chip" id="deviceChip" type="button" title="Switch device">
         <span class="dot" id="liveDot"></span>
         <span id="chipSn">--</span>
       </button>
@@ -373,14 +366,13 @@ body:has(#picker:not([hidden])) .stage { visibility: hidden; }
         <div class="face-name" id="faceName" hidden></div>
         <div class="standby" id="standby">
           <div class="ring"></div>
-          <p id="standbyText">正在连接画面</p>
+          <p id="standbyText">Connecting</p>
         </div>
       </div>
 
       <div class="emotion">
         <div class="emoji" id="emoji"></div>
-        <div class="zh" id="emoZh">识别中</div>
-        <div class="en" id="emoEn">Sensing</div>
+        <div class="label" id="emoZh">Sensing</div>
       </div>
 
       <div class="dialog" id="dialog">
@@ -388,7 +380,7 @@ body:has(#picker:not([hidden])) .stage { visibility: hidden; }
           <div class="user-body">
             <div class="user-copy">
               <span class="who" id="userWho" hidden></span>
-              <p id="userText" class="dim">等待你开口</p>
+              <p id="userText" class="dim">Waiting for you</p>
               <span class="eq" id="userWave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
             </div>
             <svg class="robot" viewBox="0 0 80 110" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -416,11 +408,11 @@ body:has(#picker:not([hidden])) .stage { visibility: hidden; }
               <path d="M18.5 7 C21 9.2 21 14.8 18.5 17"/>
             </svg>
           </div>
-          <p id="replyText" class="dim">我会在这里回应</p>
+          <p id="replyText" class="dim">I'll respond here</p>
         </article>
 
         <section class="history" id="history" hidden>
-          <h2>对话记录</h2>
+          <h2>Conversation</h2>
           <div class="log" id="log"></div>
         </section>
       </div>
@@ -430,14 +422,14 @@ body:has(#picker:not([hidden])) .stage { visibility: hidden; }
 
 <div class="picker" id="picker" hidden>
   <div class="card">
-    <h2>选择设备</h2>
-    <p class="hint">输入设备 SN，或点一台在线设备。地址会带上 ?device_sn= ，之后可直接打开。</p>
+    <h2>Select a device</h2>
+    <p class="hint">Enter a device SN, or pick one that's online. The address keeps ?device_sn= so you can open it directly next time.</p>
     <form id="pickerForm">
-      <input id="pickerInput" placeholder="设备 SN" autocomplete="off" spellcheck="false">
-      <button type="submit">进入</button>
+      <input id="pickerInput" placeholder="Device SN" autocomplete="off" spellcheck="false">
+      <button type="submit">Open</button>
     </form>
     <div class="dev-list" id="devList"></div>
-    <p class="dev-note" id="devNote">正在查找在线设备…</p>
+    <p class="dev-note" id="devNote">Looking for online devices…</p>
   </div>
 </div>
 
@@ -451,16 +443,16 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
 }[c]));
 
-/* enet_b0_8_best_vgaf 的输出顺序 */
+/* enet_b0_8_best_vgaf 的输出顺序。轻蔑这一维不展示，分类时跳过。 */
 const USER_EMOTIONS = [
-  { kind: "angry", zh: "生气", en: "Anger" },
-  { kind: "serious", zh: "轻蔑", en: "Contempt" },
-  { kind: "speechless", zh: "厌恶", en: "Disgust" },
-  { kind: "fear", zh: "害怕", en: "Fear" },
-  { kind: "happy", zh: "开心", en: "Happiness" },
-  { kind: "calm", zh: "平静", en: "Neutral" },
-  { kind: "sad", zh: "难过", en: "Sadness" },
-  { kind: "surprised", zh: "惊讶", en: "Surprise" },
+  { kind: "angry", label: "Anger" },
+  { kind: "serious", label: "Contempt", hidden: true },
+  { kind: "speechless", label: "Disgust" },
+  { kind: "fear", label: "Fear" },
+  { kind: "happy", label: "Happiness" },
+  { kind: "calm", label: "Neutral" },
+  { kind: "sad", label: "Sadness" },
+  { kind: "surprised", label: "Surprise" },
 ];
 
 function faceSvg(kind) {
@@ -490,7 +482,7 @@ $("emoji").innerHTML = faceSvg("calm");
 let shownKey = "";
 function showEmotion(emo) {
   if (!emo) return;
-  const key = emo.kind + ":" + emo.zh;
+  const key = emo.kind + ":" + emo.label;
   if (key === shownKey) return;
   shownKey = key;
   const icon = $("emoji");
@@ -498,8 +490,7 @@ function showEmotion(emo) {
   icon.classList.remove("pop");
   void icon.offsetWidth;
   icon.classList.add("pop");
-  $("emoZh").textContent = emo.zh;
-  $("emoEn").textContent = emo.en;
+  $("emoZh").textContent = emo.label;
 }
 
 const params = new URLSearchParams(location.search);
@@ -522,7 +513,10 @@ if (!deviceSn) {
       const data = await res.json();
       const seen = new Set();
       const online = (data.items || []).filter((s) => s.is_online && s.device_sn && !seen.has(s.device_sn) && seen.add(s.device_sn));
-      $("devNote").textContent = online.length ? `在线 ${online.length} 台` : "当前没有在线设备，可手动输入 SN。";
+      const n = online.length;
+      $("devNote").textContent = n
+        ? `${n} device${n === 1 ? "" : "s"} online`
+        : "No devices online. Enter an SN.";
       $("devList").innerHTML = online.map((s) =>
         `<button class="dev-item" type="button" data-sn="${esc(s.device_sn)}">
           <span class="sn">${esc(s.device_sn)}</span>
@@ -533,7 +527,7 @@ if (!deviceSn) {
         if (item) go(item.dataset.sn);
       });
     } catch {
-      $("devNote").textContent = "在线设备暂时查不到，可手动输入 SN。";
+      $("devNote").textContent = "Couldn't load online devices. Enter an SN.";
     }
   })();
 } else {
@@ -562,7 +556,7 @@ let decoding = false;
 let aim = null;
 let aimUntil = 0;
 let shownName = null;
-let standbyText = "正在连接画面";
+let standbyText = "Connecting";
 
 function subjectOf(result) {
   const list = result.tracked_persons || result.persons || [];
@@ -730,16 +724,16 @@ async function refreshStreamHint() {
   try {
     const status = await fetchJson(`/api/agent/stream/status?device_sn=${encodeURIComponent(deviceSn)}`);
     if (!status.enabled || !status.reachable) {
-      standbyText = "视觉服务未接通";
+      standbyText = "Vision service unavailable";
       return;
     }
     const running = status.status?.running;
     const connected = status.status?.connected;
     standbyText = running
-      ? (connected ? "等待画面" : "正在连接视频流")
-      : "视频流未开启";
+      ? (connected ? "Waiting for video" : "Connecting to the stream")
+      : "Video stream is off";
   } catch {
-    standbyText = "视觉服务未接通";
+    standbyText = "Vision service unavailable";
   }
 }
 
@@ -754,7 +748,7 @@ function fmtTime(iso) {
   if (!iso) return "";
   const d = new Date(iso);
   if (isNaN(d)) return "";
-  return d.toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit", hour12: false });
+  return d.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: false });
 }
 function isChat(t) { return t.kind !== "noise" && t.kind !== "wake"; }
 function replyOf(t) { return t.reply != null ? t.reply : (t.reply_text || ""); }
@@ -766,9 +760,9 @@ function paintDialog() {
   const query = featured?.query || "";
   const reply = featured ? replyOf(featured) : "";
   const name = featured?.speaker_name || "";
-  $("userText").textContent = query || "等待你开口";
+  $("userText").textContent = query || "Waiting for you";
   $("userText").classList.toggle("dim", !query);
-  $("replyText").textContent = reply || "我会在这里回应";
+  $("replyText").textContent = reply || "I'll respond here";
   $("replyText").classList.toggle("dim", !reply);
   $("userWho").textContent = name;
   $("userWho").hidden = !name;
@@ -782,7 +776,7 @@ function paintDialog() {
   if (sig === $("log").dataset.sig) return;
   $("log").dataset.sig = sig;
   $("log").innerHTML = older.slice(0, 20).map((t) => {
-    const who = t.speaker_name || "你";
+    const who = t.speaker_name || "You";
     return `<article class="h-item">
       <time>${esc(fmtTime(t.created_at))}</time>
       <div>
@@ -963,19 +957,19 @@ function faceTensor(bitmap, box, frameW, frameH) {
 
 function paintIdleEmotion() {
   if (modelFailed) {
-    showEmotion({ kind: "calm", zh: "未加载", en: "Unavailable" });
+    showEmotion({ kind: "calm", label: "Unavailable" });
     return;
   }
   if (!modelReady) {
-    showEmotion({ kind: "calm", zh: "识别中", en: "Sensing" });
+    showEmotion({ kind: "calm", label: "Sensing" });
     return;
   }
   if (Date.now() - lastFrameAt >= 4000) {
-    showEmotion({ kind: "calm", zh: "等待画面", en: "No video" });
+    showEmotion({ kind: "calm", label: "No video" });
     return;
   }
   if (Date.now() - faceSeenAt > 1200) {
-    showEmotion({ kind: "calm", zh: "等待人脸", en: "No face" });
+    showEmotion({ kind: "calm", label: "No face" });
   }
 }
 
@@ -1007,10 +1001,12 @@ async function detectFaceEmotion() {
   try {
     const output = await emotionSession.run({ input });
     const scores = softmax(output[emotionSession.outputNames[0]].data);
-    let best = 0;
-    for (let i = 1; i < scores.length && i < USER_EMOTIONS.length; i++) {
-      if (scores[i] > scores[best]) best = i;
+    let best = -1;
+    for (let i = 0; i < scores.length && i < USER_EMOTIONS.length; i++) {
+      if (USER_EMOTIONS[i].hidden) continue;
+      if (best < 0 || scores[i] > scores[best]) best = i;
     }
+    if (best < 0) return;
     recentEmotions.push(best);
     if (recentEmotions.length > 3) recentEmotions.shift();
     const votes = new Map();
