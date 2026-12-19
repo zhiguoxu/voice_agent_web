@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>模型费用测算</title>
+  <style>
+    :root {
+      --bg: #f4f1ea;
+      --ink: #1c1915;
+      --muted: #6b645b;
+      --line: #ddd6c8;
+      --card: #fffdf8;
+      --accent: #0f5c4c;
+      --accent-soft: #e4f0eb;
+      --warn: #8a4b12;
+      --bar: #c45c26;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      font-family: "Songti SC", "Noto Serif SC", "Source Han Serif SC", Georgia, serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.5;
+    }
+
+    .wrap {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 32px 20px 64px;
+    }
+
+    h1 {
+      font-size: 28px;
+      font-weight: 650;
+      margin: 0 0 8px;
+      letter-spacing: 0.02em;
+    }
+
+    .lead {
+      margin: 0 0 24px;
+      color: var(--muted);
+      font-family: "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", sans-serif;
+      font-size: 14px;
+    }
+
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--line);
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: 1.4fr 0.8fr;
+      gap: 16px;
+    }
+
+    label {
+      display: block;
+      font-family: "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", sans-serif;
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    input[type="number"] {
+      width: 100%;
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--ink);
+      font-size: 28px;
+      padding: 10px 12px;
+      font-family: "PingFang SC", "Hiragino Sans GB", sans-serif;
+    }
+
+    input[type="number"]:focus {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+
+    .presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    button.preset {
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--ink);
+      padding: 6px 10px;
+      cursor: pointer;
+      font-family: "PingFang SC", "Hiragino Sans GB", sans-serif;
+      font-size: 13px;
+    }
+
+    button.preset:hover,
+    button.preset.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .stat {
+      background: var(--card);
+      border: 1px solid var(--line);
+      padding: 14px 16px;
+    }
+
+    .stat .value {
+      font-family: "PingFang SC", "Hiragino Sans GB", sans-serif;
+      font-size: 26px;
+      font-weight: 650;
+      color: var(--accent);
+    }
+
+    .stat .label {
+      font-family: "PingFang SC", "Hiragino Sans GB", sans-serif;
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    h2 {
+      font-size: 18px;
+      margin: 0 0 12px;
+    }
+
+    .table-wrap { overflow-x: auto; }
+
+    table {
+      width: 100%;
+      min-width: 760px;
+      border-collapse: collapse;
+      font-family: "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", sans-serif;
+      font-size: 13px;
+    }
+
+    th, td {
+      border-bottom: 1px solid var(--line);
+      padding: 10px 8px;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th {
+      color: var(--muted);
+      font-weight: 550;
+      font-size: 12px;
+    }
+
+    td.num, th.num { text-align: right; white-space: nowrap; }
+
+    tfoot td {
+      font-weight: 650;
+      border-bottom: none;
+      padding-top: 12px;
+    }
+
+    .share {
+      display: flex;
+      height: 10px;
+      background: #efeae0;
+      margin: 8px 0 18px;
+    }
+
+    .share span { display: block; height: 100%; }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 16px;
+      font-family: "PingFang SC", "Hiragino Sans GB", sans-serif;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    .legend i {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      margin-right: 6px;
+    }
+
+    .note {
+      font-family: "PingFang SC", "Hiragino Sans GB", sans-serif;
+      font-size: 12px;
+      color: var(--muted);
+      margin: 10px 0 0;
+    }
+
+    .local {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+
+    @media (max-width: 800px) {
+      .controls, .stats, .local { grid-template-columns: 1fr; }
+      h1 { font-size: 24px; }
+      input[type="number"] { font-size: 22px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>模型费用测算</h1>
+    <p class="lead">
+      按郭总家里近 14 日样例折成每轮用量，输入每天对话轮次后即时重算。
+      口径对应当前测试环境：主对话 DeepSeek Flash、本地意图 mini-intent、表情 qwen3.8-max。
+      人脸识别不计入。费用随轮次线性变化。
+    </p>
+
+    <section class="panel">
+      <div class="controls">
+        <div>
+          <label for="turns">每天调用次数（对话轮次）</label>
+          <input id="turns" type="number" min="0" step="1" value="100" />
+        </div>
+        <div>
+          <label for="days">每月按几天合计</label>
+          <input id="days" type="number" min="1" step="1" value="30" />
+        </div>
+      </div>
+      <div class="presets" id="presets">
+        <button class="preset" data-turns="50" type="button">轻度 50</button>
+        <button class="preset active" data-turns="100" type="button">常见 100</button>
+        <button class="preset" data-turns="200" type="button">较多 200</button>
+        <button class="preset" data-turns="451" type="button">郭总样例 451</button>
+      </div>
+    </section>
+
+    <section class="stats">
+      <div class="stat"><div class="value" id="dailyTotal">¥0.00</div><div class="label">每天 API 费用</div></div>
+      <div class="stat"><div class="value" id="monthTotal">¥0.00</div><div class="label">每月 API 费用</div></div>
+      <div class="stat"><div class="value" id="perTurn">¥0.000</div><div class="label">每轮 API 费用</div></div>
+      <div class="stat"><div class="value" id="yearTotal">¥0</div><div class="label">每年 API 费用</div></div>
+    </section>
+
+    <section class="panel">
+      <h2>费用构成</h2>
+      <div class="share" id="share"></div>
+      <div class="legend" id="legend"></div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>费用项</th>
+              <th>单价</th>
+              <th>每天用量</th>
+              <th class="num">每天费用</th>
+              <th class="num">每月费用</th>
+              <th class="num">占比</th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+          <tfoot>
+            <tr>
+              <td colspan="3">API 合计</td>
+              <td class="num" id="footDaily">¥0.00</td>
+              <td class="num" id="footMonth">¥0.00</td>
+              <td class="num">100%</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      <p class="note">
+        DeepSeek 按样例高峰轮次占比 24% 折成入 ¥1.24 / 出 ¥4.96 每百万 token。
+        TTS 按量 ¥2/万计费字符。未计缓存折扣、免费额度和日记/高光等低频任务。
+      </p>
+    </section>
+
+    <section class="panel">
+      <h2>本地意图识别用量</h2>
+      <div class="local">
+        <div class="stat"><div class="value" id="intentCalls">0</div><div class="label">每天分类次数</div></div>
+        <div class="stat"><div class="value" id="intentTokens">0</div><div class="label">每天输入 token</div></div>
+        <div class="stat"><div class="value" id="intentApiEq">¥0.00</div><div class="label">若改走 flash API 的对照费用/天</div></div>
+      </div>
+      <p class="note">
+        mini-intent 本地部署，没有按 token 账单。对照价按 qwen3.7-flash 入 ¥0.2 / 出 ¥0.8 每百万 token。
+        GPU 整卡月租需按全站调用量分摊，不随单用户轮次线性计入上表。
+      </p>
+    </section>
+  </div>
+
+  <script>
+    // 每轮系数来自郭总家里 2026-12-05~12-18 实测均值，再乘当前刊例。
+    const PER_TURN = {
+      mainInCalls: 0.8323353293413173,
+      mainOutCalls: 0.7216677755599911,
+      intentHit: 0.11066755378132624,
+      mainInTok: 4044.581934452438,
+      mainOutTok: 27,
+      cancelOutTok: 8,
+      search: 0.01377245508982036,
+      searchExtraIn: 1800,
+      searchExtraOut: 27,
+      emoteCalls: 0.7012641383898869,
+      emoteIn: 2464,
+      emoteOut: 16,
+      modPerOut: 1.8,
+      modIn: 1014,
+      modOut: 2,
+      extractIn: 5008,
+      extractOut: 600,
+      recentIn: 900,
+      recentOut: 220,
+      asrHours: 0.0008950062837288385,
+      ttsChars: 66.95245065424707,
+      intentCalls: 0.8141494788201376,
+      intentIn: 5539,
+      intentOut: 4,
+    };
+
+    const PRICE = {
+      dsIn: 1.2395209580838324,
+      dsOut: 4.95808383233533,
+      emoteIn: 12,
+      emoteOut: 36,
+      modIn: 2,
+      modOut: 8,
+      memIn: 10,
+      memOut: 30,
+      recentIn: 0.8,
+      recentOut: 2.7,
+      asrHour: 1,
+      ttsPer10k: 2,
+      search: 0.02,
+      flashIn: 0.2,
+      flashOut: 0.8,
+    };
+
+    const COLORS = ["#0f5c4c", "#c45c26", "#3d5a80", "#8a4b12", "#6b4c7a", "#2f6f8f", "#7a8450", "#8c6a4f"];
+
+    function money(n, digits) {
+      return "¥" + n.toLocaleString("zh-CN", {
+        minimumFractionDigits: digits,
+        maximumFractionDigits: digits,
+      });
+    }
+
+    function qty(n, digits) {
+      return n.toLocaleString("zh-CN", {
+        minimumFractionDigits: digits,
+        maximumFractionDigits: digits,
+      });
+    }
+
+    function tokenCost(nIn, nOut, pIn, pOut) {
+      return nIn / 1e6 * pIn + nOut / 1e6 * pOut;
+    }
+
+    function compute(turns) {
+      const t = Math.max(0, turns);
+      const mainInCalls = t * PER_TURN.mainInCalls;
+      const mainOutCalls = t * PER_TURN.mainOutCalls;
+      const intentHit = t * PER_TURN.intentHit;
+      const search = t * PER_TURN.search;
+      const mainIn = mainInCalls * PER_TURN.mainInTok + search * (PER_TURN.mainInTok + PER_TURN.searchExtraIn);
+      const mainOut = mainOutCalls * PER_TURN.mainOutTok + intentHit * PER_TURN.cancelOutTok + search * PER_TURN.searchExtraOut;
+      const emoteCalls = t * PER_TURN.emoteCalls;
+      const modCalls = mainOutCalls * PER_TURN.modPerOut;
+      const extractCalls = t / 6;
+      const recentCalls = t / 10;
+      const intentCalls = t * PER_TURN.intentCalls;
+
+      const items = [
+        {
+          name: "表情/动作 · qwen3.8-max",
+          unit: "入 ¥12 / 出 ¥36 每百万 token",
+          usage: qty(emoteCalls, 1) + " 次 · " + qty(emoteCalls * PER_TURN.emoteIn / 1e6, 3) + "M 入",
+          cost: tokenCost(emoteCalls * PER_TURN.emoteIn, emoteCalls * PER_TURN.emoteOut, PRICE.emoteIn, PRICE.emoteOut),
+        },
+        {
+          name: "TTS · MiniMax speech-2.8-turbo",
+          unit: "¥2 / 万计费字符",
+          usage: qty(t * PER_TURN.ttsChars, 0) + " 计费字符",
+          cost: (t * PER_TURN.ttsChars) / 10000 * PRICE.ttsPer10k,
+        },
+        {
+          name: "记忆抽取 · qwen4-max",
+          unit: "入 ¥10 / 出 ¥30 每百万 token",
+          usage: qty(extractCalls, 1) + " 批 · " + qty(extractCalls * PER_TURN.extractIn / 1e6, 3) + "M 入",
+          cost: tokenCost(extractCalls * PER_TURN.extractIn, extractCalls * PER_TURN.extractOut, PRICE.memIn, PRICE.memOut),
+        },
+        {
+          name: "主对话 · deepseek-v4.1-flash-1017",
+          unit: "折合入 ¥1.24 / 出 ¥4.96 每百万 token",
+          usage: qty(mainInCalls, 1) + " 次输入 · " + qty(mainIn / 1e6, 3) + "M 入 + " + qty(mainOut / 1e3, 1) + "k 出",
+          cost: tokenCost(mainIn, mainOut, PRICE.dsIn, PRICE.dsOut),
+        },
+        {
+          name: "内容风控 · qwen3.7-plus",
+          unit: "入 ¥2 / 出 ¥8 每百万 token",
+          usage: qty(modCalls, 1) + " 次 · " + qty(modCalls * PER_TURN.modIn / 1e6, 3) + "M 入",
+          cost: tokenCost(modCalls * PER_TURN.modIn, modCalls * PER_TURN.modOut, PRICE.modIn, PRICE.modOut),
+        },
+        {
+          name: "ASR · 豆包流式 2.0",
+          unit: "¥1 / 小时",
+          usage: qty(t * PER_TURN.asrHours, 3) + " 小时",
+          cost: t * PER_TURN.asrHours * PRICE.asrHour,
+        },
+        {
+          name: "联网搜索 · 豆包搜索",
+          unit: "¥0.02 / 次",
+          usage: qty(search, 2) + " 次",
+          cost: search * PRICE.search,
+        },
+        {
+          name: "近期记忆压缩 · qwen3.8-flash",
+          unit: "入 ¥0.8 / 出 ¥2.7 每百万 token",
+          usage: qty(recentCalls, 1) + " 次",
+          cost: tokenCost(recentCalls * PER_TURN.recentIn, recentCalls * PER_TURN.recentOut, PRICE.recentIn, PRICE.recentOut),
+        },
+      ];
+
+      items.sort((a, b) => b.cost - a.cost);
+      const total = items.reduce((s, x) => s + x.cost, 0);
+      return {
+        items,
+        total,
+        intentCalls,
+        intentIn: intentCalls * PER_TURN.intentIn,
+        intentApiEq: tokenCost(intentCalls * PER_TURN.intentIn, intentCalls * PER_TURN.intentOut, PRICE.flashIn, PRICE.flashOut),
+      };
+    }
+
+    const turnsEl = document.getElementById("turns");
+    const daysEl = document.getElementById("days");
+
+    function render() {
+      const turns = Number(turnsEl.value);
+      const days = Math.max(1, Number(daysEl.value) || 30);
+      const safeTurns = Number.isFinite(turns) && turns >= 0 ? turns : 0;
+      const result = compute(safeTurns);
+      const month = result.total * days;
+
+      document.getElementById("dailyTotal").textContent = money(result.total, 2);
+      document.getElementById("monthTotal").textContent = money(month, 2);
+      document.getElementById("perTurn").textContent = money(safeTurns ? result.total / safeTurns : 0, 3);
+      document.getElementById("yearTotal").textContent = money(result.total * 365, 0);
+      document.getElementById("footDaily").textContent = money(result.total, 2);
+      document.getElementById("footMonth").textContent = money(month, 2);
+
+      document.getElementById("rows").innerHTML = result.items.map((item) => {
+        const share = result.total ? item.cost / result.total * 100 : 0;
+        return "<tr>" +
+          "<td>" + item.name + "</td>" +
+          "<td>" + item.unit + "</td>" +
+          "<td>" + item.usage + "</td>" +
+          "<td class='num'>" + money(item.cost, 2) + "</td>" +
+          "<td class='num'>" + money(item.cost * days, 2) + "</td>" +
+          "<td class='num'>" + share.toFixed(1) + "%</td>" +
+          "</tr>";
+      }).join("");
+
+      document.getElementById("share").innerHTML = result.items.map((item, i) => {
+        const share = result.total ? item.cost / result.total * 100 : 0;
+        return "<span style='width:" + share + "%;background:" + COLORS[i % COLORS.length] + "'></span>";
+      }).join("");
+
+      document.getElementById("legend").innerHTML = result.items.map((item, i) => {
+        return "<span><i style='background:" + COLORS[i % COLORS.length] + "'></i>" + item.name.split("·")[0].trim() + "</span>";
+      }).join("");
+
+      document.getElementById("intentCalls").textContent = qty(result.intentCalls, 0);
+      document.getElementById("intentTokens").textContent = qty(result.intentIn / 1e4, 1) + " 万";
+      document.getElementById("intentApiEq").textContent = money(result.intentApiEq, 2);
+
+      document.querySelectorAll(".preset").forEach((btn) => {
+        btn.classList.toggle("active", Number(btn.dataset.turns) === safeTurns);
+      });
+    }
+
+    turnsEl.addEventListener("input", render);
+    daysEl.addEventListener("input", render);
+    document.getElementById("presets").addEventListener("click", (ev) => {
+      const btn = ev.target.closest(".preset");
+      if (!btn) return;
+      turnsEl.value = btn.dataset.turns;
+      render();
+    });
+
+    render();
+  </script>
+</body>
+</html>
